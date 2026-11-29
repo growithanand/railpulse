@@ -36,6 +36,7 @@ separate decision is made about publishing it.
 | MLflow | Two model candidates compared in one parent run with two nested runs |
 | Final evaluation | One-time held-out test completed; result frozen and reported honestly |
 | Dashboard | Six queries validated; one unpublished AI/BI draft with 13 widgets created |
+| Repository CI | Configured to run Ruff checks and non-Spark tests on pushes and pull requests |
 
 ## How RailPulse works
 
@@ -197,6 +198,7 @@ during development.
 - Databricks Asset Bundles and serverless Jobs
 - Unity Catalog and Databricks SQL
 - MLflow experiment tracking
+- GitHub Actions continuous integration
 - pytest and Ruff
 
 Spark is used to demonstrate scalable and governed engineering patterns. The dataset can fit on one

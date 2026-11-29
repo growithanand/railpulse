@@ -3,10 +3,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-
-QUERY_PATH = (
-    Path(__file__).resolve().parents[2] / "sql" / "maintenance_dashboard_queries.sql"
-)
+QUERY_PATH = Path(__file__).resolve().parents[2] / "sql" / "maintenance_dashboard_queries.sql"
 
 
 def _query_text() -> str:

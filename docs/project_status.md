@@ -18,6 +18,11 @@ Databricks AI/BI definition was then created as one active, unpublished draft wi
 one page, thirteen widgets, no schedule, and no published version. It exposes no row-level scores
 and does not rerun the sealed evaluation.
 
+A repository CI workflow is now configured to run Ruff linting, Ruff formatting checks, and the
+non-Spark test suite on pushes to `main` and on pull requests. It uses Python 3.12 on GitHub-hosted
+Ubuntu and does not start Spark, Databricks jobs, or paid compute. Full Spark/Delta integration
+remains on the documented WSL verification path.
+
 The unscheduled comparison workflow and bundle-managed MLflow experiment are deployed. Their first
 separately approved managed run refreshed the governed modelling view, fitted both fixed
 development-only candidates, and recorded one parent plus two nested candidate runs. The original
@@ -990,10 +995,11 @@ interval checks. The validation warehouse was stopped immediately after the read
 - Additional sensor features and later Gold transformations.
 - Published dashboard, streaming, and policy simulation. The AI/BI dashboard currently remains an
   unpublished, unscheduled draft.
-- CI workflow and production Databricks table-processing resources. Development managed Bronze,
-  Silver, and the current Gold-table workflows now exist and have verified managed runs. The latest
-  modelling-view write has also passed its independent SQL audit; later Gold products remain
-  pending.
+- Production Databricks table-processing resources. Development managed Bronze, Silver, and the
+  current Gold-table workflows now exist and have verified managed runs. The latest modelling-view
+  write has also passed its independent SQL audit; later Gold products remain pending. Repository
+  CI now covers Ruff and the non-Spark suite; Spark/Delta integration remains a separate verified
+  WSL check.
 
 Validation AUPRC has been measured for the two fixed candidates. The first managed policy comparison
 measured June event detection, warning lead, and false-alert burden for all five candidates, but only

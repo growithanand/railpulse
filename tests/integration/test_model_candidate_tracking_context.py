@@ -12,6 +12,8 @@ from railpulse.jobs.gold_model_candidate_comparison import (
     _collect_candidate_tracking_context,
 )
 
+pytestmark = pytest.mark.spark
+
 
 def _identity_row(
     prediction_timestamp: datetime,
