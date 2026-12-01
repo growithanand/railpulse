@@ -2,6 +2,8 @@
 
 **A predictive-maintenance data platform for metro air-compressor systems**
 
+[![CI](https://github.com/growithanand/railpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/growithanand/railpulse/actions/workflows/ci.yml)
+
 RailPulse is an end-to-end data engineering and machine-learning portfolio project built with the
 [MetroPT-3 dataset](https://archive.ics.uci.edu/dataset/791/metropt%2B3%2B). It takes more than
 1.5 million sensor readings from a metro air compressor and turns them into reliable data products,
@@ -36,33 +38,19 @@ separate decision is made about publishing it.
 | MLflow | Two model candidates compared in one parent run with two nested runs |
 | Final evaluation | One-time held-out test completed; result frozen and reported honestly |
 | Dashboard | Six queries validated; one unpublished AI/BI draft with 13 widgets created |
-| Repository CI | Configured to run Ruff checks and non-Spark tests on pushes and pull requests |
+| Repository CI | Ruff checks and 172 non-Spark tests pass in GitHub Actions |
 
 ## How RailPulse works
 
-```text
-Official telemetry and failure records
-                  |
-                  v
-      File verification and governed storage
-                  |
-                  v
-      Bronze: preserve the original records
-                  |
-                  v
-   Silver: validate, clean, and record quality issues
-                  |
-                  v
- Gold: build operating cycles, labels, and past-only features
-                  |
-                  v
-      MLflow model comparison and policy selection
-                  |
-                  v
-        One-time held-out evaluation
-                  |
-                  v
-       Databricks decision-support dashboard
+```mermaid
+flowchart TD
+    A["Official telemetry and failure records"] --> B["Governed source storage<br/>File-size and checksum verification"]
+    B --> C["Bronze<br/>Source-aligned Delta tables"]
+    C --> D["Silver<br/>Validation, quarantine, and quality metrics"]
+    D --> E["Gold<br/>Cycles, failure horizons, and past-only features"]
+    E --> F["MLflow<br/>Candidate comparison and policy selection"]
+    F --> G["One-time held-out evaluation"]
+    G --> H["Databricks AI/BI dashboard"]
 ```
 
 ### Bronze: preserve the source

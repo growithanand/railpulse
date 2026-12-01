@@ -6,31 +6,49 @@ Build an end-to-end, reproducible platform that turns MetroPT-3 compressor telem
 Delta data products, point-in-time-correct health features, operational alert episodes, and
 maintenance decision support.
 
-## Delivery phases
+## Delivery status
 
-| Phase | Deliverable | Completion evidence |
-| --- | --- | --- |
-| 1 | Repository, local configuration, package, tests, and contributor guidance | Reproducible setup and automated quality checks |
-| 2 | Official dataset verification and data contract | Source, license, checksum, schema, units, intervals, and ambiguities documented |
-| 3 | Bronze ingestion | Explicit schemas, traceable metadata, idempotency tests, row reconciliation |
-| 4 | Silver validation and quarantine | Rejection reasons, duplicates/gaps/ranges, normalized events, DQ metrics |
-| 5 | Gold compressor cycles | Tested cycle/session boundaries and inspectable SQL/PySpark outputs |
-| 6 | Temporal features and failure horizons | Past-only windows, label semantics, leakage tests |
-| 7 | Advanced SQL and reliability KPIs | Verified CTE/window/interval-query outputs |
-| 8 | Engineering baseline | Interpretable rules, threshold rationale, chronological results |
-| 9 | Unsupervised anomaly model | Normal-period training, reproducible scoring, baseline comparison |
-| 10 | Event-level evaluation | Lead time, event recall, false alarms/day, sensitivity, uncertainty |
-| 11 | MLflow tracking | Dataset/feature/split/code versions, parameters, metrics, artifacts |
-| 12 | Alert episodes | Persistence, merging, cooldown, warning/critical logic and tests |
-| 13 | Dashboard | Queries, specification, reproduction steps, honest deployment status |
-| 14 | Historical stream replay | Incremental files, checkpoints, duplicates, late-data tests |
-| 15 | Maintenance-policy simulator | Explicit hypothetical costs and sensitivity analysis |
-| 16 | CI/CD and Databricks deployment configuration | Automated checks and validated bundle where an environment exists |
-| 17 | Final documentation and review | Reproduction, limitations, demo, evidence-based résumé bullets, history audit |
+The original plan was intentionally broader than the final portfolio scope. This table now
+distinguishes completed work from ideas that were deliberately deferred after the held-out result.
 
-Each phase may be delivered in smaller logical units so implementation, tests, and documentation
-remain easy to review. Models cannot begin before provenance, failure events, labels,
-chronological splits, and leakage controls are documented.
+| Phase | Deliverable | Status | Outcome |
+| --- | --- | --- | --- |
+| 1 | Repository, package, tests, and local setup | Complete | Reproducible environments and automated quality checks |
+| 2 | Official dataset verification and data contract | Complete | Source, licence, checksums, schema, units, intervals, and ambiguities documented |
+| 3 | Bronze ingestion | Complete | Source-aligned Delta tables, traceable metadata, reconciliation, and zero-insert reruns |
+| 4 | Silver validation and quarantine | Complete | Accepted/quarantine outputs, quality reasons, gap checks, and identifier reconciliation |
+| 5 | Gold compressor cycles | Complete | 15,766 deterministic cycles with tested boundary and censoring semantics |
+| 6 | Temporal features and failure horizons | Complete | Past-only features, two-hour labels, leakage tests, and immutable snapshots |
+| 7 | SQL and operational evidence | Complete | Independent table audits and six validated read-only dashboard datasets |
+| 8 | Engineering baselines | Complete | Interpretable rule-based baselines were measured and rejected where evidence was weak |
+| 9 | Model comparison | Complete | Two fixed logistic-regression candidates compared; the simpler candidate retained for evaluation |
+| 10 | Event-level evaluation | Complete | Lead time, event detection, and false alerts per operating day measured chronologically |
+| 11 | MLflow tracking | Complete | One managed parent run and two nested candidate runs recorded |
+| 12 | Alert episodes | Complete | Persistence, merging, cooldown, event matching, and policy selection tested |
+| 13 | Dashboard | Review | Unpublished 13-widget AI/BI draft created; final manual visual review remains |
+| 14 | Historical stream replay | Deferred | Batch reproducibility was prioritized; streaming is not needed for the final case-study claim |
+| 15 | Maintenance-policy simulator | Deferred | Cost simulation would be misleading while the selected model is not production-ready |
+| 16 | CI and Databricks deployment configuration | Complete | GitHub Actions checks and validated Databricks bundle resources are in place |
+| 17 | Final documentation and review | Review | README, demonstration guide, limitations, and résumé evidence complete; dashboard sign-off remains |
+
+Each phase was delivered in smaller logical units so implementation, tests, and documentation
+remained easy to review. Modelling started only after provenance, failure events, labels,
+chronological splits, and leakage controls were documented.
+
+## Closeout decision
+
+RailPulse does not need streaming, an additional anomaly model, or a hypothetical maintenance-cost
+simulator to support its final portfolio claim. The governed batch platform and evaluation process
+are complete, while the held-out evidence correctly rejects the current predictive model. Any new
+model must be a separate versioned experiment with richer sensor features and a new future test
+boundary; it must not reopen or retune the frozen July result.
+
+The remaining closeout gate is deliberately small:
+
+1. Manually review the unpublished dashboard at desktop width.
+2. Confirm that the readiness warning is prominent and every widget renders correctly.
+3. Stop the SQL warehouse after the review.
+4. Decide separately whether the dashboard should be published and shared.
 
 ## Architectural sequence
 
