@@ -1,263 +1,105 @@
 # RailPulse
 
-**A predictive-maintenance data platform for metro air-compressor systems**
+**Metro air-compressor data engineering and model evaluation**
 
 [![CI](https://github.com/growithanand/railpulse/actions/workflows/ci.yml/badge.svg)](https://github.com/growithanand/railpulse/actions/workflows/ci.yml)
 
-RailPulse is an end-to-end data engineering and machine-learning portfolio project built with the
-[MetroPT-3 dataset](https://archive.ics.uci.edu/dataset/791/metropt%2B3%2B). It takes more than
-1.5 million sensor readings from a metro air compressor and turns them into reliable data products,
-model experiments, and a Databricks dashboard.
+Can sensor readings warn of an air-compressor failure before it begins? RailPulse tests that
+question with the [UCI MetroPT-3 dataset](https://archive.ics.uci.edu/dataset/791/metropt%2B3%2B):
+1,516,948 telemetry records and four published failure records. The project follows those inputs
+through Databricks tables, point-in-time features, model experiments, and a dashboard.
 
-The compressor supports important pneumatic systems on the train. Instead of expecting a person to
-inspect millions of readings, RailPulse asks whether changes in the sensor data can warn a
-maintenance team before a recorded failure.
+The data pipeline reconciled the source records and produced repeatable tables. The selected model
+and alert rule detected the one validation failure but missed the one held-out failure while
+producing 73 false alert episodes. **It is not production-ready.**
 
-The project reached an important and honest conclusion:
-
-> The data platform worked as designed, but the selected model missed the held-out failure and is
-> **not production-ready**.
-
-That result is not hidden or retuned away. The main value of RailPulse is the reproducible pipeline,
-careful evaluation, and clear evidence showing why the model should not yet be used for real
-maintenance decisions.
-
-## Project status
-
-The full path from raw data to the final dashboard has been implemented and verified. The only
-remaining presentation task is a final manual visual review of the unpublished dashboard before a
-separate decision is made about publishing it.
-
-| Area | Current state |
-| --- | --- |
-| Source data | Both official inputs are verified by file size and SHA-256 digital fingerprint |
-| Bronze | Raw telemetry and failure records loaded into governed Delta tables |
-| Silver | Validation, quarantine, quality metrics, and identifier checks completed |
-| Gold | Cycles, failure horizons, point-in-time features, and modelling view completed |
-| Databricks Jobs | Dependency-gated, serverless workflows deployed and successfully run |
-| MLflow | Two model candidates compared in one parent run with two nested runs |
-| Final evaluation | One-time held-out test completed; result frozen and reported honestly |
-| Dashboard | Six queries validated; one unpublished AI/BI draft with 13 widgets created |
-| Repository CI | Ruff checks and 172 non-Spark tests pass in GitHub Actions |
-
-## How RailPulse works
+## From source data to model evidence
 
 ```mermaid
-flowchart TD
-    A["Official telemetry and failure records"] --> B["Governed source storage<br/>File-size and checksum verification"]
-    B --> C["Bronze<br/>Source-aligned Delta tables"]
-    C --> D["Silver<br/>Validation, quarantine, and quality metrics"]
-    D --> E["Gold<br/>Cycles, failure horizons, and past-only features"]
-    E --> F["MLflow<br/>Candidate comparison and policy selection"]
-    F --> G["One-time held-out evaluation"]
-    G --> H["Databricks AI/BI dashboard"]
+flowchart LR
+    A["Official telemetry and failure records"] --> B["Bronze<br/>Source and lineage"]
+    B --> C["Silver<br/>Validation and quarantine"]
+    C --> D["Gold<br/>Cycles, features, and labels"]
+    D --> E["MLflow<br/>Model comparison"]
+    E --> F["Held-out evaluation"]
+    F --> G["AI/BI dashboard"]
 ```
 
-### Bronze: preserve the source
+- **Bronze** preserves the original source values, file identity, and record lineage.
+- **Silver** validates telemetry and failure reports, keeping rejected records in quarantine with
+  reasons. All 1,516,948 telemetry rows and four failure records were accepted. The quality summary
+  still records 354 material gaps in the telemetry sequence.
+- **Gold** identifies 15,766 loaded compressor cycles and builds two-hour failure labels and
+  features available at each prediction time. The modelling view has 15,272 trainable rows,
+  including 22 positive labels; 494 rows remain excluded with documented reasons.
 
-Bronze is the raw layer. It stores the source values as they arrived, along with file lineage and
-deterministic record identifiers. Keeping this layer close to the source makes the pipeline
-auditable and prevents silent corrections from being presented as original data.
+Databricks Jobs run the layers in dependency order without a schedule. Unity Catalog holds the
+tables, and Delta merges reconcile reruns: unchanged managed inputs inserted zero duplicate rows.
+The transformations and job definitions are in `src/railpulse/` and `resources/`.
 
-### Silver: validate the records
+## What the model showed
 
-Silver converts values into useful data types and applies explicit quality rules. Valid records go
-to accepted tables; invalid records go to quarantine tables with a reason. The workflow checks
-parsing, sensor ranges, binary values, duplicates, timestamps, and gaps in the telemetry sequence.
+A prediction is made when an observed loaded cycle ends: will a published failure start within the
+next two hours? Training uses records before June 2020, June is validation, and records from July
+onward form the held-out test. Features use information available by the prediction time.
 
-For the official data, Silver accepted all 1,516,948 telemetry rows and all four published failure
-records. It found no quarantined records, while still recording 354 material forward gaps as quality
-evidence.
+Two logistic-regression candidates were tracked in MLflow. The motor-current-only candidate had
+higher validation AUPRC than the candidate that also used cycle durations and idle time
+(0.011954 versus 0.008632). The motor-current model was retained, with an alert rule requiring a
+validation-derived threshold to be crossed in two consecutive cycles. Both choices were fixed before
+the held-out period was evaluated once; that run saved aggregate results only.
 
-### Gold: create analysis-ready products
-
-Gold turns individual sensor readings into information that can be used for analysis and modelling:
-
-- `loaded_cycles` describes 15,766 compressor operating cycles.
-- `failure_horizons` records whether a failure begins within two hours of a prediction point.
-- `feature_snapshots_v2` contains features calculated only from information available at that time.
-- `modeling_view_v2` joins the approved features, labels, split, and lineage into one governed table.
-
-The managed modelling view contains 15,766 rows: 15,272 are trainable and 494 are excluded by
-documented rules. Among the trainable rows, 22 are positive two-hour failure labels and 15,250 are
-negative.
-
-### Jobs, Delta Lake, and Unity Catalog
-
-Databricks Jobs run the layers in the correct order. For example, Silver starts only after Bronze
-succeeds, and Gold starts only after its upstream dependency succeeds. The workflows are
-unscheduled, so they do not start compute unexpectedly.
-
-Delta Lake provides reliable, schema-aware tables and safe merge behaviour. RailPulse adds stable
-identifiers and reconciliation checks so that an unchanged rerun does not duplicate records. Unity
-Catalog organizes the Bronze, Silver, and Gold tables and provides a governed location for the
-source files.
-
-## Verified data evidence
-
-| Evidence | Result |
-| --- | ---: |
-| Telemetry records reconciled through Bronze and Silver | 1,516,948 |
-| Published failure records preserved | 4 |
-| Quarantined telemetry records | 0 |
-| Material forward gaps recorded | 354 |
-| Compressor operating cycles | 15,766 |
-| Trainable modelling rows | 15,272 |
-| Positive two-hour labels | 22 |
-| Negative trainable labels | 15,250 |
-
-The important point is not only that the counts match. The managed writers were also rerun with
-unchanged inputs and inserted zero duplicate rows, which demonstrates that the pipeline is
-idempotent and safe to repeat.
-
-## Model development and final result
-
-RailPulse uses chronological splits: earlier data is used for training, a later period for
-validation, and July is held back for the final test. Random row splitting is not used because it
-could allow future operating behaviour to influence earlier predictions.
-
-Two logistic-regression candidates were compared on the same data. Logistic regression is a simple,
-explainable model that returns a probability rather than a fixed yes-or-no answer.
-
-| Candidate | Validation AUPRC |
-| --- | ---: |
-| Motor-current features | 0.011954 |
-| Motor-current plus cycle context | 0.008632 |
-
-The simpler motor-current candidate was retained because it performed better on validation. AUPRC
-summarizes how well a model separates rare positive cases from many negative cases; higher is
-better. Because validation contained only five positive rows, this result was treated as a
-development decision, not proof of production performance.
-
-Five alert policies were then compared using validation data only. The selected policy required two
-consecutive cycles above a validation-derived threshold. It detected the one validation failure,
-gave 27 minutes 41 seconds of warning, and produced 33 false alert episodes across 28 operating
-days.
-
-After the model and alert policy were frozen, the held-out July period was opened exactly once. The
-workflow had no automatic retries and returned aggregate evidence only.
-
-| Metric | Validation | Held-out test |
+| Measure | Validation | Held-out test |
 | --- | ---: | ---: |
-| Rows | 4,730 | 4,217 |
-| Positive rows | 5 | 13 |
+| Rows / positive rows | 4,730 / 5 | 4,217 / 13 |
 | AUPRC | 0.011954 | 0.001671 |
-| Accepted failure events | 1 | 1 |
-| Detected failure events | 1 | 0 |
-| Missed failure events | 0 | 1 |
+| Failure events detected | 1 of 1 | 0 of 1 |
+| Warning before detected failure | 27 min 41 sec | None |
 | False alert episodes | 33 | 73 |
 | False alerts per operating day | 1.1786 | 1.1774 |
 
-The false-alert rate stayed close to 1.18 per day, but the model missed the held-out failure. The
-result is therefore frozen as `NOT_PRODUCTION_READY`. July will not be rerun or used for retuning.
+The false-alert burden stayed near 1.18 episodes per day, but the model missed the held-out
+failure. Each period contains only one independent failure event, so the validation result cannot
+support a reliability claim. The final decision is `NOT_PRODUCTION_READY`; the held-out result is
+kept as observed.
 
-## Databricks dashboard
+## Dashboard
 
-The project includes a source-controlled Databricks AI/BI dashboard for decision support and
-portfolio demonstration. Its six read-only datasets show:
+The [dashboard definition](dashboards/railpulse_maintenance_dashboard.lvdash.json) and
+[SQL datasets](sql/maintenance_dashboard_queries.sql) are source-controlled. Six read-only datasets
+cover the final model result, data-product counts, telemetry quality, daily cycle activity, and
+monthly failure summaries. The one-page, 13-widget AI/BI draft is unpublished and unscheduled.
+Its final visual review is still pending.
 
-- the final readiness decision and held-out metrics;
-- validation versus held-out performance;
-- managed Silver and Gold product counts;
-- telemetry quality evidence;
-- daily compressor-cycle activity; and
-- monthly accepted-failure summaries.
+## Run the repository checks
 
-The current draft has one page and 13 widgets. It is unpublished, unscheduled, and exposes no
-row-level probabilities, record identifiers, or failure-report text. The dashboard deliberately
-shows `NOT_PRODUCTION_READY` before any favourable validation metric. Its final manual visual review
-is still pending because the Databricks console does not support the automated browser control used
-during development.
-
-## Design decisions that matter
-
-- **Past-only features:** every model feature uses information available before the prediction time.
-- **Time-based evaluation:** train, validation, and test periods follow calendar time.
-- **Accepted and quarantined outputs:** quality problems are recorded instead of silently discarded.
-- **Deterministic identities:** rerunning unchanged data does not create duplicate rows.
-- **A sealed final test:** model and alert choices were frozen before July was opened.
-- **Honest reporting:** the failed held-out result is retained instead of being optimized away.
-- **Controlled compute:** managed workflows and the dashboard have no automatic schedule.
-
-## Technology
-
-- Python 3.11+
-- PySpark 4.2 and Delta Lake 4.4
-- Databricks Asset Bundles and serverless Jobs
-- Unity Catalog and Databricks SQL
-- MLflow experiment tracking
-- GitHub Actions continuous integration
-- pytest and Ruff
-
-Spark is used to demonstrate scalable and governed engineering patterns. The dataset can fit on one
-machine, so the project does not claim that distributed compute is required for 1.5 million rows.
-
-## Repository structure
-
-```text
-configs/             Environment-independent settings
-dashboards/          Source-controlled Databricks AI/BI dashboard definition
-data/                Data placement guide; raw data is ignored by Git
-docs/                Contracts, decisions, run evidence, plan, and project status
-resources/           Databricks job and infrastructure definitions
-sql/                 Read-only analytical and dashboard queries
-src/railpulse/       Reusable pipeline, feature, model, and evaluation code
-tests/               Unit and Spark/Delta integration tests
-```
-
-Reusable transformations live in Python modules or checked-in SQL rather than hidden notebook state.
-
-## Run the project locally
-
-Raw telemetry is not stored in Git. Download MetroPT-3 from UCI and follow
-[the data placement guide](data/README.md). The repository contains the reviewed four-row failure
-reference and checksum manifest.
-
-Create a virtual environment and run the non-Spark checks:
+Raw telemetry and generated Delta storage are not stored in Git. Download MetroPT-3 from UCI and
+follow the [data placement guide](data/README.md). On Windows, the non-Spark checks run in a virtual
+environment:
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python -m pip install --upgrade pip
-.venv\Scripts\python -m pip install -e ".[dev,spark,tracking]"
-.venv\Scripts\python -m pytest -m "not spark"
-.venv\Scripts\python -m ruff check .
-.venv\Scripts\python -m ruff format --check .
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,spark,tracking]"
+.\.venv\Scripts\python.exe -m ruff check .
+.\.venv\Scripts\python.exe -m ruff format --check .
+.\.venv\Scripts\python.exe -m pytest -m "not spark"
 ```
 
-The verified local Spark/Delta path uses Ubuntu WSL, Python 3.12, and JDK 21. Native Windows Spark
-is not the verified integration-test path because its Hadoop layer requires an additional Windows
-helper.
+Spark/Delta integration was verified separately in Ubuntu WSL with Python 3.12 and JDK 21; see the
+[Bronze ingestion guide](docs/bronze_ingestion.md). GitHub Actions runs Ruff and the non-Spark
+tests.
 
-See [Bronze ingestion](docs/bronze_ingestion.md) for the full WSL setup and materialization commands.
+## Evidence and source
 
-## Limitations and next steps
+- [Data contract](docs/data_contract.md) and [source manifest](docs/dataset_manifest.json)
+- [Managed Silver reconciliation](docs/managed_silver_first_run.md) and
+  [Gold modelling-view reconciliation](docs/managed_modeling_view_v2_first_run.md)
+- [Model comparison](docs/managed_model_candidate_comparison_first_run.md) and
+  [held-out evaluation](docs/managed_sealed_test_evaluation_result.md)
+- [Dashboard contract](docs/maintenance_dashboard_contract.md) and
+  [portfolio demonstration guide](docs/portfolio_demo.md)
 
-Only four published failures are available, so RailPulse is a case study rather than proof that the
-model will generalize to a real fleet. It does not claim to prevent failures, reduce downtime, or
-save maintenance cost.
-
-The next modelling experiment should add versioned pressure, temperature, and operating-context
-features and reserve a new future evaluation period. It must not change the frozen July result. The
-immediate portfolio task is to complete the manual dashboard review and then decide separately
-whether to publish it.
-
-## Documentation
-
-- [Current project status](docs/project_status.md)
-- [Portfolio demonstration guide](docs/portfolio_demo.md)
-- [Architecture decisions](docs/decisions.md)
-- [Dataset manifest](docs/dataset_manifest.json)
-- [Data contract](docs/data_contract.md)
-- [Managed Silver run evidence](docs/managed_silver_first_run.md)
-- [Managed modelling-view evidence](docs/managed_modeling_view_v2_first_run.md)
-- [Model candidate comparison](docs/managed_model_candidate_comparison_first_run.md)
-- [Validation alert-policy selection](docs/development_alert_policy_selection.md)
-- [Final sealed-test result](docs/managed_sealed_test_evaluation_result.md)
-- [Maintenance dashboard contract](docs/maintenance_dashboard_contract.md)
-
-## Dataset and licence
-
-RailPulse uses the official UCI MetroPT-3 dataset, ID 791, DOI
-[10.24432/C5VW3R](https://doi.org/10.24432/C5VW3R), under CC BY 4.0. Raw data and generated Delta
-storage are intentionally excluded from Git. Source hashes and provenance are recorded in the
-[dataset manifest](docs/dataset_manifest.json).
+MetroPT-3 is published by UCI under CC BY 4.0
+([DOI 10.24432/C5VW3R](https://doi.org/10.24432/C5VW3R)).
+Its four failure records are too few to establish model performance across a fleet. RailPulse makes
+no claim of prevented failures, reduced downtime, or maintenance cost savings.
